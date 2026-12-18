@@ -4028,6 +4028,56 @@ handleValidated("recordings:delete", ["panel", "settings"], async (event, payloa
     if (deletingStage) deletingStage.deleteInFlight = false;
   }
 });
+// Ruční úklid už odeslaných nahrávek (ludone-desktop#209, bod 5). Nic na pozadí, retenci
+// nemění. Vybírá výhradně funkce selectSentRecordings (potvrzené odeslání, vlastní účet),
+// po jednom potvrzovacím dialogu s počtem a velikostí maže stejnou bezpečnou cestou jako
+// recordings:delete (revize manifestu, koš, guard). Chyba jedné nahrávky úklid nezastaví.
+handleValidated("recordings:cleanup-sent", ["panel", "settings"], async (event, ...extraPayload) => {
+  requireNoPayload("recordings:cleanup-sent", extraPayload);
+  ensureNewActivityIsAllowed("úklid odeslaných nahrávek");
+  if (!recordingFileActionGuard(event)) return { outcome: "busy" };
+  const { selectSentRecordings, summarizeRecordingSpace } = await import("../src/lib/recordings-cleanup.js");
+  const ownerFingerprint = await readCurrentValidQueueOwnerFingerprint();
+  if (ownerFingerprint === null) return { outcome: "unconfirmed" };
+  const store = await getOutboundQueueStore();
+  const snapshot = await store.listLocalRecordings(ownerFingerprint, {
+    currentCompanyId: await readStoredUploadCompanyIdForDashboard(),
+  });
+  const selected = selectSentRecordings(snapshot.items);
+  if (selected.length === 0) return { outcome: "nothing", deleted: 0, failed: 0, freedBytes: 0 };
+  const summary = summarizeRecordingSpace(selected);
+  const response = await dialog.showMessageBox(event.sender === panelWindow?.webContents ? panelWindow : settingsWindow, {
+    type: "warning",
+    title: "Uklidit odeslané nahrávky?",
+    message: `Přesunout do koše ${selected.length} už odeslaných nahrávek?`,
+    detail: `Celkem ${new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 1 }).format(summary.sentBytes / 1_000_000)} MB`
+      + `${summary.sentUnknownCount > 0 ? " (u části nahrávek velikost neznáme)" : ""}.`
+      + "\n\nVybrané jsou jen nahrávky, které server potvrdil. Místní zvukové soubory se přesunou do koše; "
+      + "místo se uvolní, až koš vysypeš. Nic se nemaže na serveru. Nepotvrzené, odesílané a cizí nahrávky zůstanou.",
+    buttons: ["Zrušit", "Přesunout do koše"], cancelId: 0, defaultId: 0, noLink: true,
+  });
+  if (response.response !== 1) return { outcome: "cancelled" };
+  let deleted = 0;
+  let failed = 0;
+  let freedBytes = 0;
+  for (const row of selected) {
+    if (!recordingFileActionGuard(event)) { failed += selected.length - deleted - failed; break; }
+    try {
+      const result = await store.deleteRecording({
+        clientRecordingId: row.id,
+        expectedRevision: row.revision,
+        expectedFileRevision: row.fileRevision,
+        trashItem: (filePath) => shell.trashItem(filePath),
+        guard: async () => recordingFileActionGuard(event),
+      });
+      if (result?.outcome === "deleted") {
+        deleted += 1;
+        freedBytes += Number.isSafeInteger(row.sizeBytes) ? row.sizeBytes : 0;
+      } else failed += 1;
+    } catch { failed += 1; }
+  }
+  return { outcome: "done", deleted, failed, freedBytes };
+});
 handleValidated("recordings:play", ["panel", "settings"], async (event, payload, ...extraPayload) => {
   try {
     if (extraPayload.length || !validRecordingFileActionPayload(payload)) throw new TypeError("Přehrávání vyžaduje GUID a revize");

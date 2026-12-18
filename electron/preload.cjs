@@ -392,6 +392,12 @@ contextBridge.exposeInMainWorld("ludone", {
   sendRecording: (value) => ipcRenderer.invoke("recordings:send", requireRecordingAction(value, true)),
   retryRecording: (value) => ipcRenderer.invoke("recordings:retry", requireRecordingAction(value, true)),
   deleteRecording: (value) => ipcRenderer.invoke("recordings:delete", requireRecordingAction(value)),
+  cleanupSentRecordings: () => ipcRenderer.invoke("recordings:cleanup-sent").then((result) => {
+    const outcomes = ["done", "nothing", "cancelled", "busy", "unconfirmed"];
+    if (!result || !outcomes.includes(result.outcome)) throw new TypeError("Neplatná odpověď úklidu");
+    const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0);
+    return { outcome: result.outcome, deleted: count(result.deleted), failed: count(result.failed), freedBytes: count(result.freedBytes) };
+  }),
   playRecording: (value) => ipcRenderer.invoke("recordings:play", requireRecordingAction(value))
     .then((result) => {
       if (result?.outcome === "ready" && typeof result.url === "string"

@@ -548,7 +548,11 @@ describe("dashboard fronty nahrávek", () => {
       await vi.waitFor(() => expect(
         dashboard.document.body.textContent.replace(/\s/gu, " "),
       ).toContain("46,3 MB · místně navíc 2 původní stopy 153,7 MB"));
-      expect(dashboard.document.body.textContent).not.toContain("200 MB");
+      // #209: souhrnný řádek „zabírají celkem“ součet záměrně ukazuje; záměr tohoto testu
+      // (žádná položka nenese sloučené číslo jako hlavní velikost) hlídáme jen nad seznamem.
+      const list = dashboard.document.querySelector('[aria-label="Lokální nahrávky"]');
+      expect(list).not.toBeNull();
+      expect(list.textContent).not.toContain("200 MB");
     } finally {
       await dashboard.cleanup();
     }

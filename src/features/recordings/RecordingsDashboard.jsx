@@ -5,6 +5,7 @@ import { RecordingUploadPreferences, freshRecordingUploadPreferences, uploadComp
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArchiveIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, MicIcon, RefreshIcon, WaitingIcon } from "../../components/Icons.jsx";
 import { formatSize as formatSharedSize, recordingSizeText } from "../../lib/format-size.js";
+import { summarizeRecordingSpace } from "../../lib/recordings-cleanup.js";
 import { recordingDeletionFailureMessage } from "../recording/deletion-message.js";
 import { countLabel } from "../../lib/count-label.js";
 import { recordingDisplayTitle } from "../../lib/recording-display.js";
@@ -257,6 +258,8 @@ export function RecordingsDashboard({ authState, authIdentity, authOrigin, onDet
   const [verificationById, setVerificationById] = useState({});
   const [verificationErrorById, setVerificationErrorById] = useState({});
   const [filter, setFilter] = useState("all");
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupMessage, setCleanupMessage] = useState("");
   const [openDetailId, setOpenDetailId] = useState(detailId);
   const [query, setQuery] = useState({ search: "", period: "all", filter: "all", page: 1, from: "", to: "" });
   const [playback, setPlayback] = useState(null);
@@ -523,6 +526,26 @@ export function RecordingsDashboard({ authState, authIdentity, authOrigin, onDet
   const osaItems = queueOnly ? view.items.filter((item) => ["waiting", "attention"].includes(statusFor(item))) : view.items;
   const selected = selectOsaRecordings(osaItems, query, new Date(), statusFor);
   const filteredItems = osa ? (detailId ? view.items.filter((item) => item.id === detailId) : selected.items) : view.items.filter((item) => matchesRecordingFilter(item, filter));
+  const spaceSummary = summarizeRecordingSpace(view.items);
+  const cleanupSent = async () => {
+    if (cleaning) return;
+    setCleaning(true);
+    setCleanupMessage("");
+    try {
+      const result = await window.ludone.cleanupSentRecordings();
+      if (!active.current) return;
+      if (result.outcome === "done") {
+        setCleanupMessage(`Do koše přesunuto ${result.deleted}${result.failed > 0 ? `, nepodařilo se ${result.failed}` : ""}. Místo se uvolní po vysypání koše.`);
+      } else if (result.outcome === "nothing") setCleanupMessage("Není co uklízet.");
+      else if (result.outcome === "busy") setCleanupMessage("Teď běží nahrávání nebo odesílání. Zkus to později.");
+      else if (result.outcome === "unconfirmed") setCleanupMessage("Přihlášení nelze ověřit, nic se nesmazalo.");
+      if (result.outcome !== "cancelled") void load();
+    } catch {
+      if (active.current) setCleanupMessage("Úklid se nepodařil. Nic dalšího se nesmazalo; obnov přehled.");
+    } finally {
+      if (active.current) setCleaning(false);
+    }
+  };
   const filterCounts = {
     all: view.items.length,
     local: view.items.filter((item) => matchesRecordingFilter(item, "local")).length,
@@ -734,6 +757,24 @@ export function RecordingsDashboard({ authState, authIdentity, authOrigin, onDet
           Obnovit přehled
         </button>
       </div>
+      {view.state === "ready" && view.items.length > 0 && (
+        <div className="recordings-dashboard__space" data-testid="recordings-space">
+          <p role="status">
+            {`Nahrávky na tomto Macu zabírají ${formatSharedSize(spaceSummary.totalBytes)}`}
+            {spaceSummary.totalUnknownCount > 0 ? ` (u ${spaceSummary.totalUnknownCount} velikost neznáme)` : ""}
+            {spaceSummary.sentCount > 0
+              ? `, z toho ${spaceSummary.sentCount} už odeslaných ${formatSharedSize(spaceSummary.sentBytes)}.`
+              : ". Žádná odeslaná nahrávka k úklidu."}
+          </p>
+          {spaceSummary.sentCount > 0 && typeof window.ludone?.cleanupSentRecordings === "function" && (
+            <button type="button" className="button button--small" disabled={cleaning || view.refreshing}
+              onClick={() => void cleanupSent()}>
+              Uklidit odeslané
+            </button>
+          )}
+          {cleanupMessage && <p role="status">{cleanupMessage}</p>}
+        </div>
+      )}
       {view.state === "loading" && <p role="status">Načítám nahrávky…</p>}
       {view.state === "ready" && view.message && <p role="alert">{view.message}</p>}
       {view.state === "error" && (
