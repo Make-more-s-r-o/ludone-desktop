@@ -363,6 +363,8 @@ describe("ochrana odesílatele nahrávacího IPC", () => {
       "recording:save-decision",
       // D9: výslovná konfigurace jedné nahrávky; přesný CAS/payload měří queue-wiring.
       "recordings:configure-upload",
+      // #209: ruční úklid odeslaných; výběr řeší src/lib/recordings-cleanup.js.
+      "recordings:cleanup-sent",
       "recordings:delete",
       "recordings:folder",
       "recordings:storage",
