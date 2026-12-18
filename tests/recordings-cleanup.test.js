@@ -70,6 +70,13 @@ describe("úklid odeslaných (#209)", () => {
     expect(handler).toContain("expectedFileRevision: row.fileRevision");
     expect(handler).toContain("trashItem: (filePath) => shell.trashItem(filePath)");
     expect(handler).toContain("dialog.showMessageBox");
+    // Review: po dialogu se ověří stabilita účtu, souběžný úklid je odmítnutý a nahrávka
+    // s běžící kopií se přeskočí.
+    expect(handler).toContain("sentCleanupInFlight");
+    expect(handler).toContain("sentCleanupAuthIsStable(generation)");
+    expect(handler).toContain("recordingCopyOperations.has(row.id)");
+    expect(handler.indexOf("readCurrentValidQueueOwnerFingerprint() !== ownerFingerprint"))
+      .toBeGreaterThan(handler.indexOf("dialog.showMessageBox"));
     // Retenci úklid nesmí měnit.
     expect(handler).not.toMatch(/setRetention|retentionSettingsStore/u);
     // Dialog je před prvním smazáním.

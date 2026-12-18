@@ -535,7 +535,7 @@ export function RecordingsDashboard({ authState, authIdentity, authOrigin, onDet
       const result = await window.ludone.cleanupSentRecordings();
       if (!active.current) return;
       if (result.outcome === "done") {
-        setCleanupMessage(`Do koše přesunuto ${result.deleted}${result.failed > 0 ? `, nepodařilo se ${result.failed}` : ""}. Místo se uvolní po vysypání koše.`);
+        setCleanupMessage(`Do koše přesunuto ${result.deleted}${result.failed > 0 ? `, nepodařilo se ${result.failed}` : ""}${result.skipped > 0 ? `, ponecháno ${result.skipped} (běží jiná činnost)` : ""}. Místo se uvolní po vysypání koše.`);
       } else if (result.outcome === "nothing") setCleanupMessage("Není co uklízet.");
       else if (result.outcome === "busy") setCleanupMessage("Teď běží nahrávání nebo odesílání. Zkus to později.");
       else if (result.outcome === "unconfirmed") setCleanupMessage("Přihlášení nelze ověřit, nic se nesmazalo.");

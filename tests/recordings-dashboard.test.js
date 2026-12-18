@@ -553,6 +553,7 @@ describe("dashboard fronty nahrávek", () => {
       const list = dashboard.document.querySelector('[aria-label="Lokální nahrávky"]');
       expect(list).not.toBeNull();
       expect(list.textContent).not.toContain("200 MB");
+      expect(dashboard.document.querySelector('[data-testid="recordings-space"]')?.textContent).toContain("200 MB");
     } finally {
       await dashboard.cleanup();
     }
