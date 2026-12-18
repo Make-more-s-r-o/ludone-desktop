@@ -15,7 +15,7 @@ function knownBytes(item) {
 /**
  * Potvrzené odeslání = fronta má stav „odesláno“ (server přijal nahrávku), nahrávka patří
  * aktuálnímu účtu, má kompletní zvuk a čitelný manifest a smí se mazat běžnou cestou.
- * @param {unknown} item
+ * @param {any} item
  * @returns {boolean}
  */
 export function isSentRecordingForCleanup(item) {
@@ -33,8 +33,8 @@ export function isSentRecordingForCleanup(item) {
 }
 
 /**
- * @param {unknown} items
- * @returns {Array<object>}
+ * @param {any} items
+ * @returns {Array<any>}
  */
 export function selectSentRecordings(items) {
   return Array.isArray(items) ? items.filter(isSentRecordingForCleanup) : [];
@@ -42,7 +42,7 @@ export function selectSentRecordings(items) {
 
 /**
  * Součet místa pro přehled. Neznámá velikost se nepočítá jako nula: jen se oddělí a ukáže.
- * @param {unknown} items
+ * @param {any} items
  */
 export function summarizeRecordingSpace(items) {
   const list = Array.isArray(items) ? items : [];
